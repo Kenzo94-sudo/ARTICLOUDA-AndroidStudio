@@ -54,6 +54,9 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     annotationProcessor("com.github.bumptech.glide:compiler:5.0.5")
 
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

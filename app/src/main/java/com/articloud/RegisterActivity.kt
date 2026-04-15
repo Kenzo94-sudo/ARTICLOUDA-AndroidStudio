@@ -1,10 +1,15 @@
 package com.articloud
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import com.articloud.databinding.ActivityRegisterBinding
+import com.articloud.model.remote.RegisterRequest
+import com.articloud.network.ApiClient
+import kotlinx.coroutines.launch
 
 class RegisterActivity : AppCompatActivity() {
 
@@ -15,18 +20,12 @@ class RegisterActivity : AppCompatActivity() {
         binding = ActivityRegisterBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        // Barra de estado clara (fondo blanco)
-        window.statusBarColor = android.graphics.Color.WHITE
-        window.decorView.systemUiVisibility =
-            android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        window.statusBarColor = Color.WHITE
+        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
 
-        // Botón atrás
         binding.btnBack.setOnClickListener { finish() }
-
-        // Ir a login
         binding.txtLogin.setOnClickListener { finish() }
 
-        // Registrar
         binding.btnRegister.setOnClickListener {
             val name    = binding.etName.text.toString().trim()
             val email   = binding.etEmail.text.toString().trim()
@@ -38,33 +37,54 @@ class RegisterActivity : AppCompatActivity() {
                 Toast.makeText(this, "Completa todos los campos", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-
             if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-                Toast.makeText(this, "Ingresa un correo válido", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Correo inválido", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-
             if (pass.length < 8) {
-                Toast.makeText(this, "La contraseña debe tener mínimo 8 caracteres", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Mínimo 8 caracteres", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-
             if (pass != confirm) {
                 Toast.makeText(this, "Las contraseñas no coinciden", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-
             if (!terms) {
-                Toast.makeText(this, "Debes aceptar los términos", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Acepta los términos", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
+            registrarConBackend(name, email, pass)
+        }
+    }
 
-            SessionManager.saveUser(this, name, email)
+    private fun registrarConBackend(nombre: String, email: String, password: String) {
+        binding.btnRegister.isEnabled = false
+        binding.btnRegister.text = "Creando cuenta..."
 
-            startActivity(Intent(this, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
-            })
-            finish()
+        lifecycleScope.launch {
+            try {
+                val response = ApiClient.service.register(RegisterRequest(nombre, email, password))
+                if (response.isSuccessful && response.body() != null) {
+                    val body = response.body()!!
+                    SessionManager.saveUser(this@RegisterActivity, body.nombre, body.email, body.idUsuario)
+                    startActivity(Intent(this@RegisterActivity, MainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
+                    })
+                    finish()
+                } else {
+                    val msg = when (response.code()) {
+                        409  -> "El correo ya está registrado"
+                        else -> "Error al registrar (${response.code()})"
+                    }
+                    Toast.makeText(this@RegisterActivity, msg, Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                Toast.makeText(this@RegisterActivity,
+                    "No se pudo conectar al servidor", Toast.LENGTH_LONG).show()
+            } finally {
+                binding.btnRegister.isEnabled = true
+                binding.btnRegister.text = "Crear cuenta"
+            }
         }
     }
 }

@@ -6,11 +6,8 @@ object FavoritesManager {
     private val listeners = mutableListOf<() -> Unit>()
 
     fun toggle(artwork: Artwork) {
-        if (isFavorite(artwork.id)) {
-            items.removeAll { it.id == artwork.id }
-        } else {
-            items.add(artwork)
-        }
+        if (isFavorite(artwork.id)) items.removeAll { it.id == artwork.id }
+        else items.add(artwork)
         notifyListeners()
     }
 
@@ -20,15 +17,15 @@ object FavoritesManager {
 
     fun getCount(): Int = items.size
 
-    fun addListener(listener: () -> Unit) {
-        listeners.add(listener)
+    // Sincroniza la lista local con los datos del backend
+    fun syncFromBackend(obras: List<Artwork>) {
+        items.clear()
+        items.addAll(obras)
+        notifyListeners()
     }
 
-    fun removeListener(listener: () -> Unit) {
-        listeners.remove(listener)
-    }
+    fun addListener(listener: () -> Unit) { listeners.add(listener) }
+    fun removeListener(listener: () -> Unit) { listeners.remove(listener) }
 
-    private fun notifyListeners() {
-        listeners.forEach { it() }
-    }
+    private fun notifyListeners() { listeners.forEach { it() } }
 }

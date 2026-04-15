@@ -7,15 +7,17 @@ import android.view.View
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import com.articloud.databinding.ActivityProfileBinding
 import com.articloud.model.CartManager
 import com.articloud.model.FavoritesManager
+import com.articloud.network.ApiClient
+import kotlinx.coroutines.launch
 
 class ProfileActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityProfileBinding
 
-    // Menú items: (id_view, icono, label)
     private val menuItems = listOf(
         Triple(R.id.menuOrders,        "📦", "Mis pedidos"),
         Triple(R.id.menuNotifications, "🔔", "Notificaciones"),
@@ -31,13 +33,13 @@ class ProfileActivity : AppCompatActivity() {
         binding = ActivityProfileBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        // Status bar clara
         window.statusBarColor = Color.parseColor("#0D0D0D")
         window.decorView.systemUiVisibility = 0
 
         loadUserData()
         setupMenu()
         setupButtons()
+        cargarPedidos()
     }
 
     override fun onResume() {
@@ -52,11 +54,24 @@ class ProfileActivity : AppCompatActivity() {
         binding.txtName.text    = name
         binding.txtEmail.text   = email
         binding.txtInitial.text = if (name.isNotEmpty()) name.first().uppercaseChar().toString() else "?"
-
-        // Estadísticas dinámicas
         binding.txtFavCount.text    = FavoritesManager.getCount().toString()
-        binding.txtPurchaseCount.text = "0"   // futuro: desde backend
-        binding.txtReviewCount.text   = "0"   // futuro: desde backend
+        binding.txtPurchaseCount.text = "0"
+        binding.txtReviewCount.text   = "0"
+    }
+
+    private fun cargarPedidos() {
+        val idUsuario = SessionManager.getIdUsuario(this)
+        if (idUsuario == -1) return
+
+        lifecycleScope.launch {
+            try {
+                val response = ApiClient.service.pedidosPorUsuario(idUsuario)
+                if (response.isSuccessful && response.body() != null) {
+                    val pedidos = response.body()!!
+                    binding.txtPurchaseCount.text = pedidos.size.toString()
+                }
+            } catch (e: Exception) { /* ignorar */ }
+        }
     }
 
     private fun setupMenu() {
@@ -74,14 +89,13 @@ class ProfileActivity : AppCompatActivity() {
 
     private fun setupButtons() {
         binding.btnEdit.setOnClickListener {
-            startActivity(android.content.Intent(this, EditProfileActivity::class.java))
+            startActivity(Intent(this, EditProfileActivity::class.java))
         }
 
         binding.btnLogout.setOnClickListener {
-            // Limpiar sesión y datos en memoria
             SessionManager.logout(this)
             CartManager.clear()
-
+            FavoritesManager.syncFromBackend(emptyList())
             startActivity(Intent(this, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
             })
